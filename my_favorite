@@ -1,0 +1,300 @@
+import { useState, useMemo, useEffect } from “react”;
+
+const EMOJI_OPTIONS = [“🎵”,“🎬”,“📚”,“🍜”,“🎮”,“✈️”,“🌿”,“🐾”,“💄”,“🏠”,“⚽”,“🎨”,“☕”,“🍰”,“💎”,“🌸”];
+
+const COLOR_OPTIONS = [
+{ bg: “#FFF0F0”, accent: “#D95F5F” },
+{ bg: “#FFF7EC”, accent: “#D4873A” },
+{ bg: “#ECFDF5”, accent: “#2A9E6E” },
+{ bg: “#EFF6FF”, accent: “#3A7FD4” },
+{ bg: “#F5F0FF”, accent: “#7C5CBF” },
+{ bg: “#FFF0FA”, accent: “#C45BA8” },
+{ bg: “#F0FAFA”, accent: “#2A9EA8” },
+{ bg: “#FAFAF0”, accent: “#8A9E2A” },
+];
+
+const DEFAULT_CATEGORIES = [
+{ id: 1, name: “音楽”, emoji: “🎵”, color: COLOR_OPTIONS[5] },
+{ id: 2, name: “映画”, emoji: “🎬”, color: COLOR_OPTIONS[3] },
+{ id: 3, name: “本”, emoji: “📚”, color: COLOR_OPTIONS[2] },
+];
+
+const DEFAULT_ITEMS = [
+{ id: 1, categoryId: 1, name: “夜に駆ける”, memo: “YOASOBI、何度聴いても好き” },
+{ id: 2, categoryId: 2, name: “ハウルの動く城”, memo: “ソフィーが好き” },
+{ id: 3, categoryId: 3, name: “星の王子さま”, memo: “何度も読み返したい” },
+];
+
+const mono = “‘Courier New’, ‘Consolas’, ‘Menlo’, monospace”;
+
+const base = {
+app: { minHeight: “100vh”, background: “#FAFAFA”, fontFamily: mono, color: “#1A1A2E”, padding: “0 0 60px” },
+header: { background: “#fff”, borderBottom: “2px solid #1A1A2E”, padding: “16px 20px”, display: “flex”, alignItems: “center”, gap: 12 },
+title: { fontSize: 17, fontWeight: 700, color: “#1A1A2E”, margin: 0, letterSpacing: 3, fontFamily: mono },
+back: { background: “none”, border: “none”, fontSize: 18, cursor: “pointer”, color: “#1A1A2E”, padding: “0 4px”, fontFamily: mono, fontWeight: 700 },
+body: { padding: “22px 18px” },
+searchBox: { width: “100%”, padding: “10px 14px”, borderRadius: 4, border: “1.5px solid #1A1A2E”, fontSize: 13, outline: “none”, boxSizing: “border-box”, background: “#fff”, marginBottom: 22, fontFamily: mono, color: “#1A1A2E” },
+sectionLabel: { fontSize: 10, fontWeight: 700, color: “#888”, letterSpacing: 4, marginBottom: 12, textTransform: “uppercase”, fontFamily: mono },
+catGrid: { display: “grid”, gridTemplateColumns: “1fr 1fr”, gap: 10, marginBottom: 22 },
+catCard: (color, active) => ({ background: active ? color.accent : “#fff”, borderRadius: 8, padding: “18px 12px”, cursor: “pointer”, border: `2px solid ${active ? color.accent : "#E8E8E8"}`, transition: “all .15s”, textAlign: “center”, position: “relative”, boxShadow: active ? `0 4px 16px ${color.accent}44` : “none” }),
+catEmoji: { fontSize: 26, marginBottom: 6 },
+catName: { fontSize: 12, fontWeight: 700, color: “#1A1A2E”, letterSpacing: 1.5, textTransform: “uppercase” },
+catCount: { fontSize: 11, color: “#AAA”, marginTop: 3, letterSpacing: 1 },
+catActionRow: { position: “absolute”, top: 6, right: 7, display: “flex”, gap: 2 },
+catActionBtn: () => ({ background: “none”, border: “none”, fontSize: 13, cursor: “pointer”, opacity: 0.5, padding: “1px 2px”, lineHeight: 1 }),
+addBtn: (accent) => ({ background: accent || “#1A1A2E”, color: “#fff”, border: “none”, borderRadius: 4, padding: “11px 0”, fontWeight: 700, fontSize: 12, cursor: “pointer”, display: “block”, width: “100%”, marginBottom: 12, letterSpacing: 2, fontFamily: mono, textTransform: “uppercase” }),
+itemCard: (color) => ({ background: “#fff”, borderRadius: 8, padding: “14px 16px”, marginBottom: 10, border: “1.5px solid #EFEFEF”, borderLeft: `4px solid ${color.accent}`, position: “relative” }),
+itemName: { fontWeight: 700, fontSize: 14, color: “#1A1A2E”, marginBottom: 4, letterSpacing: 0.5 },
+itemMemo: { fontSize: 12, color: “#888”, lineHeight: 1.7 },
+itemActions: { position: “absolute”, top: 10, right: 12, display: “flex”, gap: 4 },
+iconBtn: { background: “none”, border: “none”, fontSize: 14, cursor: “pointer” },
+catBadge: (color) => ({ display: “inline-block”, background: color.bg, border: `1.5px solid ${color.accent}`, borderRadius: 3, padding: “1px 8px”, fontSize: 10, color: color.accent, marginBottom: 6, letterSpacing: 1.5, fontWeight: 700, textTransform: “uppercase” }),
+formLabel: { fontSize: 10, fontWeight: 700, color: “#888”, marginBottom: 8, display: “block”, letterSpacing: 3, textTransform: “uppercase” },
+input: { width: “100%”, padding: “10px 14px”, borderRadius: 4, border: “1.5px solid #1A1A2E”, fontSize: 13, outline: “none”, boxSizing: “border-box”, marginBottom: 18, background: “#fff”, fontFamily: mono, color: “#1A1A2E” },
+textarea: { width: “100%”, padding: “10px 14px”, borderRadius: 4, border: “1.5px solid #1A1A2E”, fontSize: 13, outline: “none”, boxSizing: “border-box”, marginBottom: 18, background: “#fff”, resize: “vertical”, minHeight: 80, fontFamily: mono, color: “#1A1A2E”, lineHeight: 1.7 },
+emojiGrid: { display: “flex”, flexWrap: “wrap”, gap: 8, marginBottom: 20 },
+emojiBtn: (sel, accent) => ({ fontSize: 20, background: sel ? (accent + “22”) : “transparent”, border: `1.5px solid ${sel ? accent : "#E8E8E8"}`, borderRadius: 6, padding: “5px 6px”, cursor: “pointer” }),
+colorGrid: { display: “flex”, flexWrap: “wrap”, gap: 8, marginBottom: 20 },
+colorBtn: (sel, color) => ({ width: 28, height: 28, borderRadius: “50%”, background: color.accent, border: sel ? “3px solid #1A1A2E” : “3px solid transparent”, cursor: “pointer”, outline: sel ? `2px solid ${color.accent}` : “none”, outlineOffset: 2, transition: “all .15s” }),
+catSelect: { display: “grid”, gridTemplateColumns: “1fr 1fr”, gap: 8, marginBottom: 18 },
+catSelBtn: (sel, color) => ({ background: sel ? color.accent : “#fff”, border: `1.5px solid ${sel ? color.accent : "#E8E8E8"}`, borderRadius: 6, padding: “9px 10px”, cursor: “pointer”, textAlign: “center”, fontSize: 12, fontWeight: 700, color: sel ? “#fff” : “#1A1A2E”, fontFamily: mono, letterSpacing: 1, textTransform: “uppercase”, boxShadow: sel ? `0 2px 10px ${color.accent}44` : “none” }),
+empty: { textAlign: “center”, color: “#CCC”, fontSize: 13, padding: “48px 0”, lineHeight: 2, letterSpacing: 1 },
+allBtn: { background: “transparent”, color: “#1A1A2E”, border: “1.5px solid #1A1A2E”, borderRadius: 4, padding: “11px 0”, fontWeight: 700, fontSize: 12, cursor: “pointer”, display: “block”, width: “100%”, marginBottom: 12, fontFamily: mono, letterSpacing: 2, textTransform: “uppercase” },
+divider: { border: “none”, borderTop: “1px solid #EFEFEF”, margin: “18px 0” },
+savedBadge: { fontSize: 10, color: “#AAA”, letterSpacing: 2, textAlign: “center”, marginTop: 4, fontFamily: mono },
+};
+
+const defaultCatForm = () => ({ name: “”, emoji: “🌸”, color: COLOR_OPTIONS[0] });
+
+function useStored(key, fallback) {
+const [val, setVal] = useState(() => {
+try {
+const stored = window.storage && null; // use in-memory only
+return fallback;
+} catch { return fallback; }
+});
+return [val, setVal];
+}
+
+export default function App() {
+const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+const [items, setItems] = useState(DEFAULT_ITEMS);
+const [loaded, setLoaded] = useState(false);
+const [savedAt, setSavedAt] = useState(null);
+
+const [selectedCat, setSelectedCat] = useState(null);
+const [search, setSearch] = useState(””);
+const [view, setView] = useState(“home”);
+const [catForm, setCatForm] = useState(defaultCatForm());
+const [editCatId, setEditCatId] = useState(null);
+const [itemForm, setItemForm] = useState({ name: “”, memo: “”, categoryId: null });
+const [editId, setEditId] = useState(null);
+
+// ── ロード ──
+useEffect(() => {
+async function load() {
+try {
+const cRes = await window.storage.get(“myfav:categories”);
+const iRes = await window.storage.get(“myfav:items”);
+if (cRes?.value) setCategories(JSON.parse(cRes.value));
+if (iRes?.value) setItems(JSON.parse(iRes.value));
+} catch (_) {}
+setLoaded(true);
+}
+load();
+}, []);
+
+// ── 自動保存 ──
+useEffect(() => {
+if (!loaded) return;
+async function save() {
+try {
+await window.storage.set(“myfav:categories”, JSON.stringify(categories));
+await window.storage.set(“myfav:items”, JSON.stringify(items));
+setSavedAt(new Date().toLocaleTimeString(“ja-JP”, { hour: “2-digit”, minute: “2-digit” }));
+} catch (_) {}
+}
+save();
+}, [categories, items, loaded]);
+
+const currentCat = categories.find(c => c.id === selectedCat);
+
+const filteredItems = useMemo(() => {
+let list = selectedCat ? items.filter(i => i.categoryId === selectedCat) : items;
+if (search.trim()) list = list.filter(i => i.name.includes(search) || i.memo.includes(search));
+return list;
+}, [items, selectedCat, search]);
+
+const openAddCat = () => { setCatForm(defaultCatForm()); setEditCatId(null); setView(“editCat”); };
+const openEditCat = (cat, e) => { e.stopPropagation(); setCatForm({ name: cat.name, emoji: cat.emoji, color: cat.color }); setEditCatId(cat.id); setView(“editCat”); };
+
+const saveCat = () => {
+if (!catForm.name.trim()) return;
+if (editCatId) {
+setCategories(p => p.map(c => c.id === editCatId ? { …c, …catForm } : c));
+} else {
+setCategories(p => […p, { id: Date.now(), …catForm }]);
+}
+setCatForm(defaultCatForm()); setEditCatId(null); setView(“home”);
+};
+
+const deleteCategory = (id, e) => {
+e.stopPropagation();
+setCategories(p => p.filter(c => c.id !== id));
+setItems(p => p.filter(i => i.categoryId !== id));
+if (selectedCat === id) { setSelectedCat(null); setView(“home”); }
+};
+
+const addItem = () => {
+if (!itemForm.name.trim() || !itemForm.categoryId) return;
+setItems(p => […p, { id: Date.now(), …itemForm }]);
+setItemForm({ name: “”, memo: “”, categoryId: selectedCat || categories[0]?.id });
+setView(“items”);
+};
+
+const saveEdit = () => {
+setItems(p => p.map(i => i.id === editId ? { …i, name: itemForm.name, memo: itemForm.memo } : i));
+setView(“items”);
+};
+
+const deleteItem = (id) => setItems(p => p.filter(i => i.id !== id));
+
+const openEditItem = (item) => {
+setEditId(item.id);
+setItemForm({ name: item.name, memo: item.memo, categoryId: item.categoryId });
+setView(“editItem”);
+};
+
+const accent = currentCat?.color?.accent || “#1A1A2E”;
+
+if (!loaded) return (
+<div style={{ …base.app, display: “flex”, alignItems: “center”, justifyContent: “center”, color: “#CCC”, letterSpacing: 3, fontSize: 13 }}>
+LOADING…
+</div>
+);
+
+if (view === “editCat”) return (
+<div style={base.app}>
+<div style={base.header}>
+<button style={base.back} onClick={() => setView(“home”)}>←</button>
+<h1 style={base.title}>{editCatId ? “EDIT_CATEGORY” : “NEW_CATEGORY”}</h1>
+</div>
+<div style={base.body}>
+<label style={base.formLabel}>カテゴリ名</label>
+<input style={base.input} value={catForm.name} onChange={e => setCatForm(p => ({ …p, name: e.target.value }))} placeholder=“例：音楽、映画、旅行…” />
+<label style={base.formLabel}>絵文字を選ぶ</label>
+<div style={base.emojiGrid}>
+{EMOJI_OPTIONS.map(e => <button key={e} style={base.emojiBtn(catForm.emoji === e, catForm.color.accent)} onClick={() => setCatForm(p => ({ …p, emoji: e }))}>{e}</button>)}
+</div>
+<label style={base.formLabel}>カラーを選ぶ</label>
+<div style={base.colorGrid}>
+{COLOR_OPTIONS.map((c, i) => <button key={i} style={base.colorBtn(catForm.color.accent === c.accent, c)} onClick={() => setCatForm(p => ({ …p, color: c }))} />)}
+</div>
+<div style={{ background: catForm.color.bg, border: `2px solid ${catForm.color.accent}`, borderRadius: 8, padding: “12px 16px”, marginBottom: 20, textAlign: “center”, fontSize: 13, fontFamily: mono, color: catForm.color.accent, letterSpacing: 2 }}>
+{catForm.emoji}  {catForm.name || “プレビュー”}
+</div>
+<button style={base.addBtn(catForm.color.accent)} onClick={saveCat}>{editCatId ? “保存する” : “+ 追加する”}</button>
+</div>
+</div>
+);
+
+if (view === “addItem”) return (
+<div style={base.app}>
+<div style={base.header}>
+<button style={base.back} onClick={() => setView(“items”)}>←</button>
+<h1 style={base.title}>NEW_ITEM</h1>
+</div>
+<div style={base.body}>
+<label style={base.formLabel}>カテゴリを選ぶ</label>
+<div style={base.catSelect}>
+{categories.map(c => <button key={c.id} style={base.catSelBtn(itemForm.categoryId === c.id, c.color)} onClick={() => setItemForm(p => ({ …p, categoryId: c.id }))}>{c.emoji} {c.name}</button>)}
+</div>
+<label style={base.formLabel}>名前</label>
+<input style={base.input} value={itemForm.name} onChange={e => setItemForm(p => ({ …p, name: e.target.value }))} placeholder=“好きなものを入力…” />
+<label style={base.formLabel}>メモ（任意）</label>
+<textarea style={base.textarea} value={itemForm.memo} onChange={e => setItemForm(p => ({ …p, memo: e.target.value }))} placeholder=“ひとことメモ…” />
+<button style={base.addBtn(itemForm.categoryId ? categories.find(c => c.id === itemForm.categoryId)?.color?.accent : “#1A1A2E”)} onClick={addItem}>+ 追加する</button>
+</div>
+</div>
+);
+
+if (view === “editItem”) return (
+<div style={base.app}>
+<div style={base.header}>
+<button style={base.back} onClick={() => setView(“items”)}>←</button>
+<h1 style={base.title}>EDIT_ITEM</h1>
+</div>
+<div style={base.body}>
+<label style={base.formLabel}>名前</label>
+<input style={base.input} value={itemForm.name} onChange={e => setItemForm(p => ({ …p, name: e.target.value }))} />
+<label style={base.formLabel}>メモ</label>
+<textarea style={base.textarea} value={itemForm.memo} onChange={e => setItemForm(p => ({ …p, memo: e.target.value }))} />
+<button style={base.addBtn(”#1A1A2E”)} onClick={saveEdit}>保存する</button>
+</div>
+</div>
+);
+
+if (view === “items”) return (
+<div style={base.app}>
+<div style={{ …base.header, borderBottomColor: currentCat ? accent : “#1A1A2E” }}>
+<button style={base.back} onClick={() => { setSelectedCat(null); setView(“home”); }}>←</button>
+<h1 style={{ …base.title, color: currentCat ? accent : “#1A1A2E” }}>
+{currentCat ? `${currentCat.emoji}  ${currentCat.name.toUpperCase()}` : “ALL_ITEMS”}
+</h1>
+</div>
+<div style={base.body}>
+<input style={{ …base.searchBox, borderColor: currentCat ? accent : “#1A1A2E” }} value={search} onChange={e => setSearch(e.target.value)} placeholder=“検索…” />
+<button style={base.addBtn(accent)} onClick={() => { setItemForm({ name: “”, memo: “”, categoryId: selectedCat || categories[0]?.id }); setView(“addItem”); }}>+ アイテムを追加</button>
+<hr style={base.divider} />
+{filteredItems.length === 0 && <div style={base.empty}>// no items yet.<br />追加してみよう。</div>}
+{filteredItems.map(item => {
+const cat = categories.find(c => c.id === item.categoryId);
+const color = cat?.color || COLOR_OPTIONS[0];
+return (
+<div key={item.id} style={base.itemCard(color)}>
+{!selectedCat && cat && <div style={base.catBadge(color)}>{cat.emoji} {cat.name}</div>}
+<div style={base.itemName}>{item.name}</div>
+{item.memo && <div style={base.itemMemo}>{item.memo}</div>}
+<div style={base.itemActions}>
+<button style={base.iconBtn} onClick={() => openEditItem(item)}>✏️</button>
+<button style={base.iconBtn} onClick={() => deleteItem(item.id)}>🗑️</button>
+</div>
+</div>
+);
+})}
+</div>
+</div>
+);
+
+return (
+<div style={base.app}>
+<div style={base.header}>
+<h1 style={base.title}>✦ MY_FAVORITES</h1>
+{savedAt && <span style={{ …base.savedAt, marginLeft: “auto”, fontSize: 10, color: “#BBB”, letterSpacing: 1 }}>saved {savedAt}</span>}
+</div>
+<div style={base.body}>
+<input style={base.searchBox} value={search} onChange={e => { setSearch(e.target.value); setSelectedCat(null); setView(“items”); }} placeholder=“検索…” />
+<div style={base.sectionLabel}>— Categories</div>
+<div style={base.catGrid}>
+{categories.map(c => (
+<div key={c.id} style={base.catCard(c.color, selectedCat === c.id)} onClick={() => { setSelectedCat(c.id); setView(“items”); }}>
+<div style={base.catActionRow}>
+<button style={base.catActionBtn()} onClick={e => openEditCat(c, e)}>✏️</button>
+<button style={base.catActionBtn()} onClick={e => deleteCategory(c.id, e)}>🗑️</button>
+</div>
+<div style={base.catEmoji}>{c.emoji}</div>
+<div style={{ …base.catName, color: selectedCat === c.id ? “#fff” : “#1A1A2E” }}>{c.name}</div>
+<div style={{ …base.catCount, color: selectedCat === c.id ? “#ffffff99” : “#AAA” }}>{items.filter(i => i.categoryId === c.id).length} items</div>
+</div>
+))}
+</div>
+<button style={base.addBtn()} onClick={openAddCat}>+ カテゴリを追加</button>
+<hr style={base.divider} />
+<div style={base.sectionLabel}>— All Items</div>
+<button style={base.allBtn} onClick={() => { setSelectedCat(null); setView(“items”); }}>
+すべて見る ({items.length})
+</button>
+</div>
+</div>
+);
+}
